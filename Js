@@ -1,0 +1,1060 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, FlatList, TouchableOpacity, Alert, SafeAreaView } from 'react-native';
+
+const TICKETS = [
+  { id: '1', number: 'KL-45-8821', price: 40, status: 'available' },
+  { id: '2', number: 'KL-45-8822', price: 40, status: 'available' },
+  { id: '3', number: 'KL-45-8823', price: 40, status: 'sold' },
+  { id: '4', number: 'KL-45-8824', price: 40, status: 'available' },
+  { id: '5', number: 'KL-45-8825', price: 40, status: 'available' },
+];
+
+export default function App() {
+  const [tickets, setTickets] = useState(TICKETS);
+  const [selectedId, setSelectedId] = useState(null);
+
+  const handleBookTicket = async () => {
+    if (!selectedId) {
+      Alert.alert('Error', 'Kripya pehle ek ticket number chunein.');
+      return;
+    }
+
+    // Backend API ko call karne ka logic
+    try {
+      // Example API call:
+      // await fetch('https://your-api.com', { method: 'POST', body: JSON.stringify({ ticketId: selectedId }) });
+
+      const updatedTickets = tickets.map((item) =>
+        item.id === selectedId ? { ...item, status: 'sold' } : item
+      );
+      setTickets(updatedTickets);
+      Alert.alert('Success', 'Aapka ticket safaltapoorvak book ho gaya hai!');
+      setSelectedId(null);
+    } catch (error) {
+      Alert.alert('Error', 'Booking fail ho gayi.');
+    }
+  };
+
+  const renderTicket = ({ item }) => {
+    const isSold = item.status === 'sold';
+    const isSelected = item.id === selectedId;
+
+    return (
+      <TouchableOpacity
+        disabled={isSold}
+        onPress={() => setSelectedId(item.id)}
+        style={[
+          styles.ticketCard,
+          isSold && styles.soldCard,
+          isSelected && styles.selectedCard,
+        ]}
+      >
+        <Text style={styles.ticketNumber}>{item.number}</Text>
+        <Text style={styles.ticketPrice}>₹{item.price}</Text>
+        <Text style={styles.statusText}>{isSold ? 'SOLD OUT' : isSelected ? 'SELECTED' : 'AVAILABLE'}</Text>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.header}>Live Ticket Booking System</Text>
+      <FlatList
+        data={tickets}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTicket}
+        contentContainerStyle={styles.list}
+      />
+      <TouchableOpacity style={styles.bookBtn} onPress={handleBookTicket}>
+        <Text style={styles.bookBtnText}>Book Selected Ticket</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 20 },
+  header: { fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginVertical: 20, color: '#1a1a1a' },
+  list: { paddingBottom: 20 },
+  ticketCard: {
+    backgroundColor: '#fff',
+    padding: 18,
+    borderRadius: 10,
+    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  selectedCard: { borderColor: '#007bff', backgroundColor: '#e7f1ff', borderWidth: 2 },
+  soldCard: { backgroundColor: '#e0e0e0', opacity: 0.6 },
+  ticketNumber: { fontSize: 16, fontWeight: 'bold' },
+  ticketPrice: { fontSize: 16, color: '#28a745', fontWeight: '600' },
+  statusText: { fontSize: 12, fontWeight: 'bold', color: '#555' },
+  bookBtn: {
+    backgroundColor: '#007bff',
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  bookBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+});
+const express = require('express');
+const app = express();
+app.use(express.json());
+
+// Dummy Database
+let tickets = [
+  { id: '1', number: 'KL-45-8821', price: 40, status: 'available', bookedBy: null },
+  { id: '2', number: 'KL-45-8822', price: 40, status: 'available', bookedBy: null },
+];
+
+// Sabhi tickets dekhne ke liye API
+app.get('/api/tickets', (req, res) => {
+  res.json(tickets);
+});
+
+// Ticket book karne ke liye API
+app.post('/api/book', (req, res) => {
+  const { ticketId, userId } = req.body;
+  const ticket = tickets.find((t) => t.id === ticketId);
+
+  if (!ticket) {
+    return res.status(404).json({ message: 'Ticket nahi mila' });
+  }
+
+  if (ticket.status === 'sold') {
+    return res.status(400).json({ message: 'Yeh ticket pehle hi book ho chuka hai' });
+  }
+
+  // Ticket status update karein
+  ticket.status = 'sold';
+  ticket.bookedBy = userId;
+
+  res.json({ message: 'Booking safal rahi', ticket });
+});
+
+app.listen(3000, () => {
+  console.log('Server port 3000 par chal raha hai');
+});
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, SafeAreaView, ActivityIndicator } from 'react-native';
+import io from 'socket.io-client';
+
+// Apne server ka IP address ya domain dalein
+const SOCKET_URL = 'http://YOUR_SERVER_IP:3000';
+
+export default function LiveResultScreen() {
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    const socket = io(SOCKET_URL);
+
+    // Server se live update sunne ke liye
+    socket.on('result_update', (data) => {
+      setResult(data);
+    });
+
+    return () => socket.disconnect();
+  }, []);
+
+  if (!result) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#d9534f" />
+        <Text style={{ marginTop: 10 }}>Live server se connect ho raha hai...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.headerBox}>
+        <Text style={styles.liveBadge}>● {result.status}</Text>
+        <Text style={styles.drawTitle}>{result.drawName}</Text>
+        <Text style={styles.dateText}>Date: {result.date}</Text>
+      </View>
+
+      <View style={styles.prizeCard}>
+        <Text style={styles.prizeLabel}>1st Prize (₹75 Lakhs)</Text>
+        <Text style={styles.prizeNumber}>{result.firstPrize}</Text>
+      </View>
+
+      <View style={styles.prizeCard}>
+        <Text style={styles.prizeLabel}>2nd Prize (₹5 Lakhs)</Text>
+        <Text style={styles.prizeNumber}>{result.secondPrize}</Text>
+      </View>
+
+      <View style={styles.prizeCard}>
+        <Text style={styles.prizeLabel}>3rd Prize (₹1 Lakh)</Text>
+        <Text style={styles.prizeNumber}>{result.thirdPrize}</Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#f8f9fa', padding: 20 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  headerBox: {
+    backgroundColor: '#1e293b',
+    padding: 20,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  liveBadge: {
+    color: '#ef4444',
+    fontWeight: 'bold',
+    fontSize: 14,
+    marginBottom: 5,
+  },
+  drawTitle: { color: '#fff', fontSize: 22, fontWeight: 'bold' },
+  dateText: { color: '#cbd5e1', fontSize: 14, marginTop: 4 },
+  prizeCard: {
+    backgroundColor: '#fff',
+    padding: 18,
+    borderRadius: 10,
+    marginBottom: 15,
+    borderLeftWidth: 5,
+    borderLeftColor: '#16a34a',
+    elevation: 2,
+  },
+  prizeLabel: { fontSize: 14, color: '#64748b', fontWeight: '600' },
+  prizeNumber: { fontSize: 24, fontWeight: 'bold', color: '#0f172a', marginTop: 5, letterSpacing: 2 },
+});
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <title>Live Result Admin Panel</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 40px; }
+    .box { max-width: 400px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    input, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; }
+    button { background: #16a34a; color: white; border: none; font-weight: bold; cursor: pointer; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Live Result Update Karein</h2>
+    <input type="text" id="drawName" placeholder="Draw Name (e.g. WIN-WIN W-750)">
+    <input type="text" id="firstPrize" placeholder="1st Prize Number (e.g. WN 458921)">
+    <input type="text" id="secondPrize" placeholder="2nd Prize Number">
+    <input type="text" id="thirdPrize" placeholder="3rd Prize Number">
+    <button onclick="publishResult()">Publish Live</button>
+    <p id="msg" style="color: green; font-weight: bold;"></p>
+  </div>
+
+  <script>
+    async function publishResult() {
+      const payload = {
+        drawName: document.getElementById('drawName').value,
+        firstPrize: document.getElementById('firstPrize').value,
+        secondPrize: document.getElementById('secondPrize').value,
+        thirdPrize: document.getElementById('thirdPrize').value,
+        status: "LIVE"
+      };
+
+      const res = await fetch('http://localhost:3000/api/update-result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      document.getElementById('msg').innerText = data.message;
+    }
+  </script>
+</body>
+</html>
+const express = require('express');
+const cors = require('cors');
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+// Dummy Bookings Database (Phone number ke saath)
+let bookedTickets = [
+  { id: '101', phone: '9876543210', ticketNumber: 'KL-45-8821', drawName: 'WIN-WIN W-750', status: 'WON (₹5,000)', date: '23-12-2026' },
+  { id: '102', phone: '9876543210', ticketNumber: 'KL-45-8825', drawName: 'WIN-WIN W-750', status: 'NOT WON', date: '23-12-2026' },
+  { id: '103', phone: '9123456789', ticketNumber: 'KL-45-8830', drawName: 'STHREE SAKTHI', status: 'RESULT PENDING', date: '24-12-2026' },
+];
+
+// Phone number se ticket search karne ki API
+app.get('/api/search-tickets/:phone', (req, res) => {
+  const { phone } = req.params;
+
+  // 10-digit phone number validation
+  if (!phone || phone.length < 10) {
+    return res.status(400).json({ success: false, message: 'Sahi 10-digit mobile number dalein.' });
+  }
+
+  // Matching tickets filter karein
+  const userTickets = bookedTickets.filter((ticket) => ticket.phone === phone);
+
+  if (userTickets.length === 0) {
+    return res.status(404).json({ success: false, message: 'Is number par koi ticket nahi mila.' });
+  }
+
+  res.json({ success: true, tickets: userTickets });
+});
+
+app.listen(3000, () => {
+  console.log('Server port 3000 par chal raha hai');
+});
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList, SafeAreaView, ActivityIndicator } from 'react-native';
+
+const API_URL = 'http://YOUR_SERVER_IP:3000/api/search-tickets';
+
+export default function SearchTicketScreen() {
+  const [phone, setPhone] = useState('');
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSearch = async () => {
+    if (phone.length < 10) {
+      setErrorMsg('Kripya 10-digit ka mobile number dalein.');
+      setTickets([]);
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg('');
+
+    try {
+      const response = await fetch(`${API_URL}/${phone}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setTickets(data.tickets);
+      } else {
+        setTickets([]);
+        setErrorMsg(data.message);
+      }
+    } catch (error) {
+      setErrorMsg('Server se connect nahi ho pa raha hai.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderTicket = ({ item }) => {
+    const isWon = item.status.includes('WON');
+
+    return (
+      <View style={[styles.card, isWon && styles.wonCard]}>
+        <View style={styles.row}>
+          <Text style={styles.ticketNum}>{item.ticketNumber}</Text>
+          <Text style={styles.date}>{item.date}</Text>
+        </View>
+        <Text style={styles.drawName}>{item.drawName}</Text>
+        <Text style={[styles.status, isWon ? styles.wonText : styles.normalStatus]}>
+          Status: {item.status}
+        </Text>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.title}>Apna Ticket Khojein</Text>
+
+      <View style={styles.searchBox}>
+        <TextInput
+          style={styles.input}
+          placeholder="Mobile Number Dalein (e.g. 9876543210)"
+          keyboardType="numeric"
+          maxLength={10}
+          value={phone}
+          onChangeText={setPhone}
+        />
+        <TouchableOpacity style={styles.btn} onPress={handleSearch}>
+          <Text style={styles.btnText}>Search</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading && <ActivityIndicator size="large" color="#007bff" style={{ marginTop: 20 }} />}
+      
+      {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+
+      <FlatList
+        data={tickets}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTicket}
+        contentContainerStyle={{ paddingTop: 15 }}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 20 },
+  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 15, color: '#1e293b' },
+  searchBox: { flexDirection: 'row', gap: 10 },
+  input: {
+    flex: 1,
+    backgroundColor: '#fff',
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    fontSize: 16,
+  },
+  btn: {
+    backgroundColor: '#007bff',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  },
+  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  error: { color: '#dc2626', marginTop: 15, fontSize: 15, fontWeight: '500' },
+  card: {
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 10,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#64748b',
+    elevation: 2,
+  },
+  wonCard: { borderLeftColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  ticketNum: { fontSize: 18, fontWeight: 'bold', color: '#0f172a' },
+  date: { fontSize: 13, color: '#64748b' },
+  drawName: { fontSize: 14, color: '#475569', marginBottom: 8 },
+  status: { fontSize: 14, fontWeight: 'bold' },
+  wonText: { color: '#16a34a' },
+  normalStatus: { color: '#334155' },
+});
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+const path = require('path');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+app.use(express.static(__dirname)); // HTML aur logo.png serve karne ke liye
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+
+// 1. Live Result Data
+let liveResult = {
+  drawName: "DAILY DRAW #101",
+  date: "23-12-2026",
+  firstPrize: "Pending...",
+  secondPrize: "Pending...",
+  thirdPrize: "Pending...",
+  status: "LIVE"
+};
+
+// 2. Tickets Database
+let tickets = [
+  { id: '1', number: 'TKT-8821', price: 40, status: 'available', phone: null },
+  { id: '2', number: 'TKT-8822', price: 40, status: 'available', phone: null },
+  { id: '3', number: 'TKT-8823', price: 40, status: 'sold', phone: '9876543210' },
+  { id: '4', number: 'TKT-8824', price: 40, status: 'available', phone: null },
+  { id: '5', number: 'TKT-8825', price: 40, status: 'available', phone: null },
+];
+
+// Socket.io Real-time Connection
+io.on('connection', (socket) => {
+  socket.emit('result_update', liveResult);
+  socket.emit('tickets_update', tickets);
+});
+
+// API: Ticket Book Karein
+app.post('/api/book', (req, res) => {
+  const { ticketId, phone } = req.body;
+  if (!phone || phone.length < 10) {
+    return res.status(400).json({ success: false, message: 'Sahi 10-digit phone number dalein.' });
+  }
+
+  const ticket = tickets.find((t) => t.id === ticketId);
+  if (!ticket) return res.status(404).json({ success: false, message: 'Ticket nahi mila.' });
+  if (ticket.status === 'sold') return res.status(400).json({ success: false, message: 'Ticket pehle hi bik chuka hai!' });
+
+  ticket.status = 'sold';
+  ticket.phone = phone;
+
+  // Sabhi users ko live update bhejein ki ticket bik gaya hai
+  io.emit('tickets_update', tickets);
+  res.json({ success: true, message: `Ticket ${ticket.number} book ho gaya hai!` });
+});
+
+// API: Phone Number se Ticket Search Karein
+app.get('/api/search/:phone', (req, res) => {
+  const { phone } = req.params;
+  const userTickets = tickets.filter((t) => t.phone === phone);
+
+  if (userTickets.length === 0) {
+    return res.status(404).json({ success: false, message: 'Is mobile number par koi ticket nahi mila.' });
+  }
+  res.json({ success: true, tickets: userTickets });
+});
+
+// API: Admin se Live Result Update Karein
+app.post('/api/update-result', (req, res) => {
+  const { drawName, firstPrize, secondPrize, thirdPrize } = req.body;
+  liveResult = {
+    drawName: drawName || liveResult.drawName,
+    date: new Date().toLocaleDateString('en-IN'),
+    firstPrize: firstPrize || liveResult.firstPrize,
+    secondPrize: secondPrize || liveResult.secondPrize,
+    thirdPrize: thirdPrize || liveResult.thirdPrize,
+    status: "LIVE"
+  };
+
+  io.emit('result_update', liveResult);
+  res.json({ success: true, message: 'Live result update ho gaya!' });
+});
+
+server.listen(3000, () => {
+  console.log('Server chal raha hai: http://localhost:3000');
+  console.log('Admin Panel: http://localhost:3000/admin.html');
+});
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Ticket & Result Portal</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; color: #1e293b; }
+    .navbar { background: #0f172a; padding: 12px 20px; display: flex; align-items: center; gap: 12px; color: white; }
+    .logo-img { height: 42px; border-radius: 5px; }
+    .site-title { color: #fbbf24; font-size: 20px; font-weight: bold; margin: 0; }
+    .container { max-width: 700px; margin: 20px auto; padding: 0 15px; }
+    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .live-header { background: #1e293b; color: white; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 15px; }
+    .live-badge { color: #ef4444; font-weight: bold; font-size: 13px; }
+    .prize-row { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #e2e8f0; font-size: 16px; }
+    .prize-num { font-weight: bold; color: #16a34a; letter-spacing: 1px; }
+    .ticket-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 10px; }
+    .sold { background: #e2e8f0; opacity: 0.6; }
+    input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 65%; font-size: 15px; }
+    button { padding: 10px 16px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <!-- Header with 4K Logo -->
+  <header class="navbar">
+    <img src="logo.png" alt="Logo" class="logo-img">
+    <h1 class="site-title">Live Ticket & Result Portal</h1>
+  </header>
+
+  <div class="container">
+
+    <!-- 1. LIVE RESULT SECTION -->
+    <div class="card">
+      <div class="live-header">
+        <div class="live-badge">● <span id="resStatus">LIVE</span></div>
+        <h2 id="resDraw" style="margin: 5px 0;">Loading...</h2>
+        <small id="resDate"></small>
+      </div>
+      <div class="prize-row"><span>1st Prize:</span> <span class="prize-num" id="p1">-</span></div>
+      <div class="prize-row"><span>2nd Prize:</span> <span class="prize-num" id="p2">-</span></div>
+      <div class="prize-row"><span>3rd Prize:</span> <span class="prize-num" id="p3">-</span></div>
+    </div>
+
+    <!-- 2. PHONE NUMBER SEARCH SECTION -->
+    <div class="card">
+      <h3>Apna Ticket Search Karein (Phone Number Se)</h3>
+      <div style="display: flex; gap: 10px;">
+        <input type="number" id="searchPhone" placeholder="10-digit Mobile Number Dalein">
+        <button onclick="searchTickets()">Search</button>
+      </div>
+      <div id="searchResults" style="margin-top: 15px;"></div>
+    </div>
+
+    <!-- 3. LIVE TICKET BOOKING SECTION -->
+    <div class="card">
+      <h3>Live Ticket Booking</h3>
+      <input type="number" id="bookPhone" placeholder="Booking ke liye apna Mobile Number dalein" style="width: 95%; margin-bottom: 15px;">
+      <div id="ticketList"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const socket = io();
+
+    // Live Result Update Sunna
+    socket.on('result_update', (data) => {
+      document.getElementById('resStatus').innerText = data.status;
+      document.getElementById('resDraw').innerText = data.drawName;
+      document.getElementById('resDate').innerText = "Date: " + data.date;
+      document.getElementById('p1').innerText = data.firstPrize;
+      document.getElementById('p2').innerText = data.secondPrize;
+      document.getElementById('p3').innerText = data.thirdPrize;
+    });
+
+    // Live Tickets List Update Sunna
+    socket.on('tickets_update', (tickets) => {
+      const list = document.getElementById('ticketList');
+      list.innerHTML = '';
+      tickets.forEach(t => {
+        const isSold = t.status === 'sold';
+        list.innerHTML += `
+          <div class="ticket-item ${isSold ? 'sold' : ''}">
+            <div>
+              <strong>${t.number}</strong> <br>
+              <small>Price: ₹${t.price}</small>
+            </div>
+            <button ${isSold ? 'disabled' : ''} onclick="bookTicket('${t.id}')">
+              ${isSold ? 'SOLD OUT' : 'Book Now'}
+            </button>
+          </div>
+        `;
+      });
+    });
+
+    // Ticket Book Function
+    async function bookTicket(ticketId) {
+      const phone = document.getElementById('bookPhone').value;
+      const res = await fetch('/api/book', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticketId, phone })
+      });
+      const data = await res.json();
+      alert(data.message);
+    }
+
+    // Phone Search Function
+    async function searchTickets() {
+      const phone = document.getElementById('searchPhone').value;
+      const resBox = document.getElementById('searchResults');
+      const res = await fetch(`/api/search/${phone}`);
+      const data = await res.json();
+
+      if (!data.success) {
+        resBox.innerHTML = `<p style="color:red;">${data.message}</p>`;
+        return;
+      }
+
+      resBox.innerHTML = data.tickets.map(t => 
+        `<div style="padding:10px; background:#f0fdf4; border-left:4px solid #16a34a; margin-bottom:8px;">
+          <strong>Ticket: ${t.number}</strong> | Status: Booked (${t.phone})
+        </div>`
+      ).join('');
+    }
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - Live Result Update</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f1f5f9; padding: 30px; }
+    .box { max-width: 400px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    input, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: 1px solid #cbd5e1; }
+    button { background: #16a34a; color: white; border: none; font-weight: bold; cursor: pointer; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Admin Panel: Live Result</h2>
+    <input type="text" id="drawName" placeholder="Draw Name (e.g. DAILY DRAW #101)">
+    <input type="text" id="firstPrize" placeholder="1st Prize Number">
+    <input type="text" id="secondPrize" placeholder="2nd Prize Number">
+    <input type="text" id="thirdPrize" placeholder="3rd Prize Number">
+    <button onclick="publishResult()">Publish Live Result</button>
+    <p id="msg" style="color: green; font-weight: bold; text-align: center;"></p>
+  </div>
+
+  <script>
+    async function publishResult() {
+      const payload = {
+        drawName: document.getElementById('drawName').value,
+        firstPrize: document.getElementById('firstPrize').value,
+        secondPrize: document.getElementById('secondPrize').value,
+        thirdPrize: document.getElementById('thirdPrize').value
+      };
+
+      const res = await fetch('/api/update-result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById('msg').innerText = data.message;
+    }
+  </script>
+</body>
+</html>
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+app.use(express.static(__dirname));
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+
+// Admin Login Details
+const ADMIN_USER = "admin";
+const ADMIN_PASS = "803117@#";
+const SECRET_TOKEN = "SECRET_ADMIN_KEY_999";
+
+// Live Result Data
+let liveResult = {
+  drawName: "DAILY DRAW #101",
+  date: "23-12-2026",
+  firstPrize: "Pending...",
+  secondPrize: "Pending...",
+  thirdPrize: "Pending...",
+  status: "LIVE"
+};
+
+// Tickets Database
+let tickets = [
+  { id: '1', number: 'TKT-8821', price: 40, status: 'available', phone: null },
+  { id: '2', number: 'TKT-8822', price: 40, status: 'available', phone: null },
+  { id: '3', number: 'TKT-8823', price: 40, status: 'sold', phone: '9876543210' },
+  { id: '4', number: 'TKT-8824', price: 40, status: 'available', phone: null },
+];
+
+io.on('connection', (socket) => {
+  socket.emit('result_update', liveResult);
+  socket.emit('tickets_update', tickets);
+});
+
+// Admin Login API
+app.post('/api/admin-login', (req, res) => {
+  const { username, password } = req.body;
+  if (username === ADMIN_USER && password === ADMIN_PASS) {
+    res.json({ success: true, token: SECRET_TOKEN });
+  } else {
+    res.status(401).json({ success: false, message: 'Galat Username ya Password!' });
+  }
+});
+
+// Ticket Book API
+app.post('/api/book', (req, res) => {
+  const { ticketId, phone } = req.body;
+  if (!phone || phone.length < 10) {
+    return res.status(400).json({ success: false, message: 'Sahi 10-digit phone number dalein.' });
+  }
+  const ticket = tickets.find((t) => t.id === ticketId);
+  if (!ticket) return res.status(404).json({ success: false, message: 'Ticket nahi mila.' });
+  if (ticket.status === 'sold') return res.status(400).json({ success: false, message: 'Ticket pehle hi bik chuka hai!' });
+
+  ticket.status = 'sold';
+  ticket.phone = phone;
+  io.emit('tickets_update', tickets);
+  res.json({ success: true, message: `Ticket ${ticket.number} book ho gaya hai!` });
+});
+
+// Phone Search API
+app.get('/api/search/:phone', (req, res) => {
+  const userTickets = tickets.filter((t) => t.phone === req.params.phone);
+  if (userTickets.length === 0) {
+    return res.status(404).json({ success: false, message: 'Is mobile number par koi ticket nahi mila.' });
+  }
+  res.json({ success: true, tickets: userTickets });
+});
+
+// Protected Live Result Update API
+app.post('/api/update-result', (req, res) => {
+  const { token, drawName, firstPrize, secondPrize, thirdPrize } = req.body;
+
+  if (token !== SECRET_TOKEN) {
+    return res.status(403).json({ success: false, message: 'Unauthorized! Pehle login karein.' });
+  }
+
+  liveResult = {
+    drawName: drawName || liveResult.drawName,
+    date: new Date().toLocaleDateString('en-IN'),
+    firstPrize: firstPrize || liveResult.firstPrize,
+    secondPrize: secondPrize || liveResult.secondPrize,
+    thirdPrize: thirdPrize || liveResult.thirdPrize,
+    status: "LIVE"
+  };
+
+  io.emit('result_update', liveResult);
+  res.json({ success: true, message: 'Live result update ho gaya!' });
+});
+
+server.listen(3000, () => {
+  console.log('Server chal raha hai: http://localhost:3000');
+});
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+app.use(express.static(__dirname));
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+
+// Admin Login Details
+const ADMIN_USER = "admin";
+const ADMIN_PASS = "803117@#";
+const SECRET_TOKEN = "SECRET_ADMIN_KEY_999";
+
+// Live Result Data
+let liveResult = {
+  drawName: "DAILY DRAW #101",
+  date: "23-12-2026",
+  firstPrize: "Pending...",
+  secondPrize: "Pending...",
+  thirdPrize: "Pending...",
+  status: "LIVE"
+};
+
+// Tickets Database
+let tickets = [
+  { id: '1', number: 'TKT-8821', price: 40, status: 'available', phone: null },
+  { id: '2', number: 'TKT-8822', price: 40, status: 'available', phone: null },
+  { id: '3', number: 'TKT-8823', price: 40, status: 'sold', phone: '9876543210' },
+  { id: '4', number: 'TKT-8824', price: 40, status: 'available', phone: null },
+];
+
+io.on('connection', (socket) => {
+  socket.emit('result_update', liveResult);
+  socket.emit('tickets_update', tickets);
+});
+
+// Admin Login API
+app.post('/api/admin-login', (req, res) => {
+  const { username, password } = req.body;
+  if (username === ADMIN_USER && password === ADMIN_PASS) {
+    res.json({ success: true, token: SECRET_TOKEN });
+  } else {
+    res.status(401).json({ success: false, message: 'Galat Username ya Password!' });
+  }
+});
+
+// Naya Ticket Add Karne Ki API (Sirf Admin ke liye)
+app.post('/api/add-ticket', (req, res) => {
+  const { token, number, price } = req.body;
+
+  if (token !== SECRET_TOKEN) {
+    return res.status(403).json({ success: false, message: 'Unauthorized! Pehle login karein.' });
+  }
+
+  if (!number || !price) {
+    return res.status(400).json({ success: false, message: 'Ticket number aur price dono dalein.' });
+  }
+
+  // Check karein ki ticket number pehle se maujood toh nahi
+  const exists = tickets.find((t) => t.number.toLowerCase() === number.toLowerCase());
+  if (exists) {
+    return res.status(400).json({ success: false, message: 'Yeh ticket number pehle se list mein hai!' });
+  }
+
+  const newTicket = {
+    id: Date.now().toString(),
+    number: number.toUpperCase(),
+    price: Number(price),
+    status: 'available',
+    phone: null
+  };
+
+  tickets.push(newTicket);
+
+  // Sabhi users ki website par naya ticket live dikhayein
+  io.emit('tickets_update', tickets);
+
+  res.json({ success: true, message: `Naya ticket ${newTicket.number} add ho gaya!` });
+});
+
+// Ticket Book API
+app.post('/api/book', (req, res) => {
+  const { ticketId, phone } = req.body;
+  if (!phone || phone.length < 10) {
+    return res.status(400).json({ success: false, message: 'Sahi 10-digit phone number dalein.' });
+  }
+  const ticket = tickets.find((t) => t.id === ticketId);
+  if (!ticket) return res.status(404).json({ success: false, message: 'Ticket nahi mila.' });
+  if (ticket.status === 'sold') return res.status(400).json({ success: false, message: 'Ticket pehle hi bik chuka hai!' });
+
+  ticket.status = 'sold';
+  ticket.phone = phone;
+  io.emit('tickets_update', tickets);
+  res.json({ success: true, message: `Ticket ${ticket.number} book ho gaya hai!` });
+});
+
+// Phone Search API
+app.get('/api/search/:phone', (req, res) => {
+  const userTickets = tickets.filter((t) => t.phone === req.params.phone);
+  if (userTickets.length === 0) {
+    return res.status(404).json({ success: false, message: 'Is mobile number par koi ticket nahi mila.' });
+  }
+  res.json({ success: true, tickets: userTickets });
+});
+
+// Protected Live Result Update API
+app.post('/api/update-result', (req, res) => {
+  const { token, drawName, firstPrize, secondPrize, thirdPrize } = req.body;
+
+  if (token !== SECRET_TOKEN) {
+    return res.status(403).json({ success: false, message: 'Unauthorized! Pehle login karein.' });
+  }
+
+  liveResult = {
+    drawName: drawName || liveResult.drawName,
+    date: new Date().toLocaleDateString('en-IN'),
+    firstPrize: firstPrize || liveResult.firstPrize,
+    secondPrize: secondPrize || liveResult.secondPrize,
+    thirdPrize: thirdPrize || liveResult.thirdPrize,
+    status: "LIVE"
+  };
+
+  io.emit('result_update', liveResult);
+  res.json({ success: true, message: 'Live result update ho gaya!' });
+});
+
+server.listen(3000, () => {
+  console.log('Server chal raha hai: http://localhost:3000');
+});
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel - Tickets & Result</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; padding: 20px; color: #1e293b; }
+    .box { max-width: 420px; margin: 20px auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+    h2, h3 { text-align: center; margin-top: 0; color: #0f172a; }
+    input, button { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 15px; }
+    button { background: #2563eb; color: white; border: none; font-weight: bold; cursor: pointer; }
+    .publish-btn { background: #16a34a; }
+    .logout-btn { background: #dc2626; margin-top: 20px; }
+    .divider { border-top: 1px solid #e2e8f0; margin: 20px 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. LOGIN BOX -->
+  <div id="loginBox" class="box">
+    <h2>Admin Login</h2>
+    <input type="text" id="username" placeholder="Username (admin)">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="loginAdmin()">Login Karein</button>
+    <p id="loginErr" style="color: red; text-align: center; font-weight: bold;"></p>
+  </div>
+
+  <!-- 2. DASHBOARD BOX -->
+  <div id="dashboardBox" class="box hidden">
+    
+    <!-- Section A: Naya Ticket Add Karein -->
+    <h3>Naya Ticket Add Karein</h3>
+    <input type="text" id="newTicketNum" placeholder="Ticket Number (e.g. TKT-8826)">
+    <input type="number" id="newTicketPrice" placeholder="Price in ₹ (e.g. 40)" value="40">
+    <button onclick="addNewTicket()">Add Ticket Live</button>
+    <p id="ticketMsg" style="color: #2563eb; font-weight: bold; text-align: center;"></p>
+
+    <div class="divider"></div>
+
+    <!-- Section B: Live Result Update -->
+    <h3>Live Result Update</h3>
+    <input type="text" id="drawName" placeholder="Draw Name (e.g. DAILY DRAW #101)">
+    <input type="text" id="firstPrize" placeholder="1st Prize Number">
+    <input type="text" id="secondPrize" placeholder="2nd Prize Number">
+    <input type="text" id="thirdPrize" placeholder="3rd Prize Number">
+    <button class="publish-btn" onclick="publishResult()">Publish Live Result</button>
+    <p id="msg" style="color: #16a34a; font-weight: bold; text-align: center;"></p>
+
+    <button class="logout-btn" onclick="logoutAdmin()">Logout</button>
+  </div>
+
+  <script>
+    if (localStorage.getItem('adminToken')) {
+      showDashboard();
+    }
+
+    async function loginAdmin() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      const res = await fetch('/api/admin-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        localStorage.setItem('adminToken', data.token);
+        showDashboard();
+      } else {
+        document.getElementById('loginErr').innerText = data.message;
+      }
+    }
+
+    async function addNewTicket() {
+      const token = localStorage.getItem('adminToken');
+      const number = document.getElementById('newTicketNum').value.trim();
+      const price = document.getElementById('newTicketPrice').value;
+
+      const res = await fetch('/api/add-ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, number, price })
+      });
+      const data = await res.json();
+      const msgEl = document.getElementById('ticketMsg');
+      msgEl.style.color = data.success ? '#16a34a' : '#dc2626';
+      msgEl.innerText = data.message;
+
+      if (data.success) {
+        document.getElementById('newTicketNum').value = '';
+      }
+    }
+
+    async function publishResult() {
+      const token = localStorage.getItem('adminToken');
+      const payload = {
+        token: token,
+        drawName: document.getElementById('drawName').value,
+        firstPrize: document.getElementById('firstPrize').value,
+        secondPrize: document.getElementById('secondPrize').value,
+        thirdPrize: document.getElementById('thirdPrize').value
+      };
+
+      const res = await fetch('/api/update-result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById('msg').innerText = data.message;
+    }
+
+    function showDashboard() {
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('dashboardBox').classList.remove('hidden');
+    }
+
+    function logoutAdmin() {
+      localStorage.removeItem('adminToken');
+      location.reload();
+    }
+  </script>
+</body>
+</html>
